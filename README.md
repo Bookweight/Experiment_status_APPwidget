@@ -5,6 +5,9 @@
 ![GitHub Gist](https://img.shields.io/badge/Transport-GitHub%20Gist-181717?style=flat-square&logo=github)
 ![ntfy](https://img.shields.io/badge/Notify-ntfy-317f6f?style=flat-square)
 
+> **[Open the live experiment status](https://bookweight.github.io/Experiment_status_APPwidget/)**
+> Refreshes every 2 minutes while open. Job progress is pushed when it changes; GPU numbers can lag by up to 15 minutes. Paste the gist ID on first visit; the device remembers it.
+
 <div style="background: #e5e7eb; border-radius: 9999px; padding: 2px; width: fit-content; min-width: 180px; position: relative; display: flex; align-items: center;">
   <!-- Glider Background (Absolute) -->
   <div style="position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(50% - 2px); background: #10b981; border-radius: 9999px; z-index: 1;"></div>

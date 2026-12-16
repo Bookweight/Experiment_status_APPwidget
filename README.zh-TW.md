@@ -5,6 +5,9 @@
 ![GitHub Gist](https://img.shields.io/badge/Transport-GitHub%20Gist-181717?style=flat-square&logo=github)
 ![ntfy](https://img.shields.io/badge/Notify-ntfy-317f6f?style=flat-square)
 
+> **[開啟即時實驗狀態](https://bookweight.github.io/Experiment_status_APPwidget/)**
+> 頁面開著時每 2 分鐘自動更新。實驗進度有變就會推送，GPU 數字最多落後約 15 分鐘。第一次開啟時貼上 gist ID，之後會記在該裝置上。
+
 <div style="background: #e5e7eb; border-radius: 9999px; padding: 2px; width: fit-content; min-width: 180px; position: relative; display: flex; align-items: center;">
   <!-- Glider Background (Absolute - Right Aligned) -->
   <div style="position: absolute; right: 2px; top: 2px; bottom: 2px; width: calc(50% - 2px); background: #10b981; border-radius: 9999px; z-index: 1;"></div>

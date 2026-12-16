@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>exp-status</title>
+<style>
+  :root { --bg: #0c0f0c; --fg: #c9d1c9; --dim: #6b756b; --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; --hi: #e8ede8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans Mono CJK TC", "Sarasa Mono TC", monospace; }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 12px 32px; }
+  .l { white-space: pre; overflow: hidden; text-overflow: clip; }
+  .dim { color: var(--dim); } .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .warn { color: var(--warn); } .hi { color: var(--hi); font-weight: 600; }
+  .gap { height: 0.8em; }
+  form { margin-top: 12px; }
+  input, button { font: inherit; font-size: 16px; color: var(--fg); background: #141914;
+                  border: 1px solid var(--dim); border-radius: 4px; padding: 8px 10px; }
+  input { width: 100%; }
+  button { margin-top: 8px; cursor: pointer; }
+  input:focus, button:focus { outline: 2px solid var(--ok); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="app"><div class="l dim">loading…</div></div>
+  <form id="setup" hidden>
+    <div class="l">第一次開啟，請貼上 gist ID</div>
+    <div class="l dim">（gist 網址最後那串，只記在這台裝置）</div>
+    <input id="gid" autocomplete="off" spellcheck="false" placeholder="gist ID">
+    <button type="submit">開始</button>
+  </form>
+  <div id="foot"></div>
+</main>
+<script>
+"use strict";
+// gist ID 不寫在這個檔案裡：從網址 # 後面讀（例如 index.html#gist=xxxx），或之前存在本機的值。
+const SHOW_GPUS = [0, 1];               // 只顯示這幾張卡；其他卡（例如別人的 GPU2）和上面的工作都不顯示
+const REFRESH_MS = 2 * 60 * 1000;       // 開著時每 2 分鐘刷新
+const STALE_MIN = 20;                   // server 每 15 分鐘至少推一次心跳；超過 20 分鐘沒更新就提醒
+const BAR = 20;                         // 進度條格數
+const FILE = "status.json";
+const KEY = "expstatus.gist";
+
+function gistId() {
+  const m = location.hash.match(/(?:^#|&)gist=([0-9a-f]{20,40})/i);
+  if (m) { try { localStorage.setItem(KEY, m[1]); } catch (e) {} return m[1]; }
+  try { return localStorage.getItem(KEY); } catch (e) { return null; }
+}
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+const pad = (s, n) => String(s).padStart(n);
+const bar = (p) => { const n = Math.round(clamp(p) / 100 * BAR); return "[" + "#".repeat(n) + "-".repeat(BAR - n) + "]"; };
+const L = (html, cls = "") => `<div class="l ${cls}">${html}</div>`;
+const span = (cls, s) => `<span class="${cls}">${esc(s)}</span>`;
+
+// "MM-DD HH:MM"（UTC+8，沒有年份）→ 距今幾分鐘
+function ageMin(updated) {
+  const m = /^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(updated || "");
+  if (!m) return null;
+  const now = Date.now(), y = new Date(now + 8 * 3600e3).getUTCFullYear();
+  const at = (yy) => Date.UTC(yy, m[1] - 1, +m[2], +m[3], +m[4]) - 8 * 3600e3;
+  let t = at(y);
+  if (t - now > 2 * 86400e3) t = at(y - 1);       // 跨年
+  return Math.round((now - t) / 60000);
+}
+
+function render(d) {
+  const keep = (g) => SHOW_GPUS.includes(Number(g));
+  const exps = (Array.isArray(d.exps) ? d.exps : []).filter((e) => keep(e.gpu));
+  const gpus = (Array.isArray(d.gpus) ? d.gpus : []).filter((g) => keep(g.i));
+  const age = ageMin(d.updated);
+  const stale = age !== null && age > STALE_MIN;
+  const daemonDown = /^expstat 沒在更新/.test(d.summary || "");
+  const stalled = exps.filter((e) => e.state !== "running").length;
+  const waiting = (/(\d+) 等待中/.exec(d.summary || "") || [])[1];
+
+  // 摘要依顯示的卡重算，不把別人的卡算進去
+  let sum;
+  if (daemonDown) sum = span("bad", "! expstat 沒在更新");
+  else if (!exps.length) sum = span("dim", "GPU 閒置");
+  else sum = span("ok", `${new Set(exps.map((e) => e.gpu)).size} 卡運行 ${new Set(exps.map((e) => e.name)).size} 實驗`) +
+             (stalled ? span("bad", ` · ${stalled} 需要看`) : "");
+  if (waiting) sum += span("dim", ` · ${waiting} 等待中`);
+
+  let h = L(span("hi", "exp-status") + span("dim", `  ${d.updated || "?"}` + (age !== null ? ` (${age}m ago)` : "")));
+  h += L(span("dim", "-".repeat(40)));
+  h += L("$ " + sum);
+  if (stale) h += L(span("warn", `! server ${age} 分鐘沒推送，資料可能過期`));
+
+  h += `<div class="gap"></div>` + L(span("dim", "## jobs"));
+  if (!exps.length) h += L(span("dim", "(none)"));
+  for (const e of exps) {
+    const bad = e.state !== "running";
+    h += L(span(bad ? "bad" : "hi", e.name) + " " + esc(e.label || "") +
+           span("dim", (e.step ? ` ${e.step}` : "") + ` gpu${e.gpu}`) + (bad ? span("bad", " !可能卡住") : ""));
+    if (e.pct !== null && e.pct !== undefined) {
+      const tail = e.left ? `  剩${e.left}` + (e.eta ? ` →${String(e.eta).slice(-5)}` : "") : "";
+      h += L(span(bad ? "bad" : "ok", bar(e.pct)) + " " + esc(pad(clamp(e.pct) + "%", 4)) + span("dim", tail));
+    } else if (e.left) {
+      h += L(span("dim", `  剩${e.left}` + (e.eta ? ` →${String(e.eta).slice(-5)}` : "")));
+    }
+  }
+
+  h += `<div class="gap"></div>` + L(span("dim", "## gpu"));
+  if (!gpus.length) h += L(span("dim", daemonDown || stale ? "(讀不到)" : "(none)"));
+  for (const g of gpus) {
+    const idle = g.util < 10 && g.mem < 2;            // 與 expstatus.py 的空閒門檻相同
+    h += L(span("hi", `gpu${g.i}`) + " " + span(g.util >= 95 ? "warn" : idle ? "dim" : "ok", bar(g.util)) +
+           " " + esc(pad(clamp(g.util) + "%", 4)) + span("dim", `  ${pad(g.mem, 2)}/${g.memt}G`) + (idle ? span("dim", " idle") : ""));
+  }
+  $("app").innerHTML = h;
+}
+
+let etag = null, last = null;
+async function load() {
+  const id = gistId();
+  if (!id) { $("setup").hidden = false; $("app").innerHTML = ""; return; }
+  $("setup").hidden = true;
+  try {
+    // GitHub API 支援跨網域讀取；帶 ETag 的重複請求若內容沒變會回 304，不算進流量上限
+    const r = await fetch(`https://api.github.com/gists/${id}`, {
+      headers: Object.assign({ Accept: "application/vnd.github+json" }, etag ? { "If-None-Match": etag } : {}),
+      cache: "no-store", referrerPolicy: "no-referrer",
+    });
+    if (r.status === 304 && last) render(last);
+    else if (r.ok) {
+      etag = r.headers.get("ETag");
+      const g = await r.json();
+      const f = g.files && g.files[FILE];
+      if (!f) throw new Error(`gist 裡找不到 ${FILE}`);
+      const text = f.truncated ? await (await fetch(f.raw_url, { cache: "no-store" })).text() : f.content;
+      last = JSON.parse(text);
+      render(last);
+    } else if (r.status === 404) throw new Error("找不到這個 gist，請確認 gist ID");
+    else if (r.status === 403 || r.status === 429) throw new Error("GitHub 暫時限制讀取次數，稍後會自動再試");
+    else throw new Error(`讀取失敗（HTTP ${r.status}）`);
+    const t = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+    $("foot").innerHTML = `<div class="gap"></div>` + L(span("dim", `# 每 2 分鐘自動刷新 · 上次檢查 ${t}`));
+  } catch (err) {
+    if (last) render(last);
+    $("foot").innerHTML = `<div class="gap"></div>` + L(span("bad", "! " + err.message));
+  }
+}
+
+$("setup").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const v = $("gid").value.trim().match(/[0-9a-f]{20,40}$/i);
+  if (v) { try { localStorage.setItem(KEY, v[0]); } catch (e) {} load(); }
+});
+window.addEventListener("hashchange", load);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+load();
+setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+</script>
+</body>
+</html>
