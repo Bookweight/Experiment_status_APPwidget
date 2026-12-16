@@ -161,7 +161,8 @@ All settings are constants at the top of `expstatus.py`:
 | `DAEMON_STALE_MIN` | 10 | Minutes without `state.json` updates before the daemon is considered stopped |
 | `FORCE_PUSH_MIN` | 15 | Heartbeat push interval when nothing changes |
 | `IDLE_UTIL` / `IDLE_MEM_GB` | 10 / 2 | A GPU is idle when utilisation is below 10 % and memory below 2 GB |
-| `IDLE_MIN_GPUS` | `None` | How many GPUs must be idle; `None` means all |
+| `IDLE_GPUS` | `[0, 1]` | Only these GPUs are checked for idleness; other GPUs are ignored |
+| `IDLE_MIN_GPUS` | `None` | How many of `IDLE_GPUS` must be idle; `None` means all of them |
 | `IDLE_GRACE_MIN` | 10 | Minutes of continuous idleness before notifying (avoids gaps between queue steps) |
 | `IDLE_EVERY_MIN` | 60 | Minimum minutes between two notifications |
 | `IDLE_MAX_PER_DAY` | 3 | Maximum notifications per day (UTC+8 date) |

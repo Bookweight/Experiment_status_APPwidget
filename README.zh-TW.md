@@ -161,7 +161,8 @@ Gist 中之 `status.json`：
 | `DAEMON_STALE_MIN` | 10 | `state.json` 幾分鐘沒更新就視為 daemon 已停止 |
 | `FORCE_PUSH_MIN` | 15 | 內容沒變時之心跳推送間隔 |
 | `IDLE_UTIL`／`IDLE_MEM_GB` | 10／2 | 使用率低於 10 % 且顯存低於 2 GB 才算空閒 |
-| `IDLE_MIN_GPUS` | `None` | 幾張 GPU 空閒才通知；`None` 代表全部 |
+| `IDLE_GPUS` | `[0, 1]` | 只拿這幾張 GPU 判斷是否空閒；其他卡不管 |
+| `IDLE_MIN_GPUS` | `None` | `IDLE_GPUS` 中幾張空閒才通知；`None` 代表這幾張全部 |
 | `IDLE_GRACE_MIN` | 10 | 連續空閒幾分鐘才通知（避免佇列換步驟之空檔誤報） |
 | `IDLE_EVERY_MIN` | 60 | 兩則通知至少間隔幾分鐘 |
 | `IDLE_MAX_PER_DAY` | 3 | 每天最多幾則（以 UTC+8 日期計） |

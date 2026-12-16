@@ -22,7 +22,8 @@ FORCE_PUSH_MIN = 15     # 沒變化時，最多隔幾分鐘也推一次，讓手
 # 空閒通知（secrets.json 有 ntfy_topic 才會發）：GPU 使用率與顯存都低於門檻才算空閒
 IDLE_UTIL = 10          # 使用率低於幾 %
 IDLE_MEM_GB = 2         # 顯存用量低於幾 GB
-IDLE_MIN_GPUS = None    # 幾張空閒才通知；None = 全部都空閒，1 = 任一張空閒
+IDLE_GPUS = [0, 1]      # 只拿這幾張卡判斷空閒（其他卡是別人的，不管）
+IDLE_MIN_GPUS = None    # IDLE_GPUS 中幾張空閒才通知；None = 這幾張都要空閒，1 = 任一張空閒
 IDLE_GRACE_MIN = 10     # 連續空閒幾分鐘才算數，避免佇列換工作的空檔誤報
 IDLE_EVERY_MIN = 60     # 兩則通知至少隔幾分鐘
 IDLE_MAX_PER_DAY = 3    # 一天最多幾則（以 UTC+8 日期計，跨日歸零）
@@ -152,8 +153,9 @@ def notify(topic, title, msg):
 
 def idle_check(g, state, now):
     """回傳要發的通知內文，或 None。會更新 state 裡的 idle_since、idle_last、idle_day、idle_count。"""
+    g = [x for x in g if x["i"] in IDLE_GPUS]   # 只看 IDLE_GPUS；讀不到的卡算不空閒
     idle = [x for x in g if x["util"] < IDLE_UTIL and x["mem"] < IDLE_MEM_GB]
-    need = len(g) if IDLE_MIN_GPUS is None else IDLE_MIN_GPUS
+    need = len(IDLE_GPUS) if IDLE_MIN_GPUS is None else IDLE_MIN_GPUS
     if not g or len(idle) < need:          # 讀不到 GPU 不算空閒
         state["idle_since"] = None
         return None
